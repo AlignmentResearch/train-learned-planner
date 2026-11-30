@@ -227,3 +227,23 @@ def test_loading_network_without_noop_action(cfg: EnvConfig, nn_without_noop: bo
     next_obs, next_reward, terminated, truncated, info = envs.step_wait()
 
     assert next_obs.shape == (cfg.num_envs, 3, 10, 10)
+
+
+def test_minipacman_envs_do_not_share_the_global_numpy_rng():
+    """Each MiniPacMan env draws from its own RNG, not numpy's global one.
+
+    Forked worker processes (the Linux default for an asynchronous vector env) inherit the same global numpy state,
+    so envs drawing from it start from identical levels. Re-seeding the global RNG before each env reproduces that.
+    """
+    from cleanba.envs import MiniPacMan
+
+    first_obs = []
+    for _ in range(4):
+        np.random.seed(0)
+        obs, _ = MiniPacMan().reset()
+        first_obs.append(obs.tobytes())
+    assert len(set(first_obs)) == 4
+
+    # An explicit reset seed makes the level reproducible.
+    seeded = [MiniPacMan().reset(seed=seed)[0].tobytes() for seed in (1, 1, 2)]
+    assert seeded[0] == seeded[1] != seeded[2]
