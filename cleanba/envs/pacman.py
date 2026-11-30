@@ -34,11 +34,12 @@ ACTION_LOOKUP = {
 }
 
 
-def get_random_position(map_array):
+def get_random_position(map_array, rng):
   """Gets a random available position in a binary map array.
 
   Args:
     map_array: numpy array of the map to search an available position on.
+    rng: the environment's `np.random.Generator` (`self.np_random`).
 
   Returns:
     The chosen random position.
@@ -53,7 +54,7 @@ def get_random_position(map_array):
   while True:
     result = map_array
     for i in range(map_dims):
-      pos[i] = np.random.randint(map_array.shape[i])
+      pos[i] = rng.integers(map_array.shape[i])
       result = result[pos[i]]
     if result == 0:
       break
@@ -277,17 +278,17 @@ class MiniPacMan(gym.Env):
 
       occupied_map[from_[0]:to[0], from_[1]:to[1]] = 1
 
-      actor['pos'] = get_random_position(occupied_map)
-      actor['dir'] = np.random.randint(4)
+      actor['pos'] = get_random_position(occupied_map, self.np_random)
+      actor['dir'] = self.np_random.integers(4)
     else:
-      actor['pos'] = get_random_position(self.walls)
-      actor['dir'] = np.random.randint(4)
+      actor['pos'] = get_random_position(self.walls, self.np_random)
+      actor['dir'] = self.np_random.integers(4)
 
     return actor
 
   def _make_pill(self):
     pill = dict(
-        pos=get_random_position(self.walls)
+        pos=get_random_position(self.walls, self.np_random)
     )
     return pill
 
@@ -296,7 +297,7 @@ class MiniPacMan(gym.Env):
     self.level = level
     self._fill_food(self.walls, self.world_state['food'])
     self.world_state['pills'] = [self._make_pill() for _ in range(self.npills)]
-    self.world_state['pillman']['pos'] = get_random_position(self.walls)
+    self.world_state['pillman']['pos'] = get_random_position(self.walls, self.np_random)
 
     self.nghosts = int(self.nghosts_init + math.floor((level - 1) / 2))
     self.world_state['ghosts'] = [self._make_enemy() for _ in range(self.nghosts)]
@@ -385,8 +386,8 @@ class MiniPacMan(gym.Env):
         for i in range(n_available):
           prods[i] = np.dot(x, self.dir_vec[available[i] - 2])
         if self.world_state['power'] == 0:
-          if self.stochasticity > np.random.uniform():
-            j = np.random.randint(n_available)
+          if self.stochasticity > self.np_random.uniform():
+            j = self.np_random.integers(n_available)
           else:
             # move towards pillman:
             j = np.argmax(prods)
@@ -446,7 +447,7 @@ class MiniPacMan(gym.Env):
       speed = self.ghost_speed
       if self.world_state['power'] != 0:
         speed *= 0.5
-      if np.random.uniform() < speed:
+      if self.np_random.uniform() < speed:
         self._move_ghost(ghost)
         pos = ghost['pos']
         # check if ghost went onto pillman
