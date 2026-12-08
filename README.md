@@ -10,10 +10,9 @@ The [learned-planner repository](https://github.com/AlignmentResearch/learned-pl
 First, clone the repo with:
 
 ```sh
-git clone --recurse-submodules https://github.com/AlignmentResearch/train-learned-planners
+git clone --recurse-submodules https://github.com/AlignmentResearch/train-learned-planner.git
 # If you have already cloned the repo:
-git submodule init
-git submodule update --remote
+git submodule update --init --recursive
 ```
 
 We use Docker (on Mac, [Orbstack](https://orbstack.dev)) to easily distribute dependencies. You can get a local
