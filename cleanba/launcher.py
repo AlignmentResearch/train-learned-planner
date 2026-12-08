@@ -97,7 +97,9 @@ def create_jobs(
 
     jobs = []
     for i, run in enumerate(runs):
-        split_command: list[str] = []
+        multiple_commands = len(run.commands) > 1
+        split_command = ["status=0;"] if multiple_commands else []
+        wait_commands: list[str] = []
 
         job_name = "lp"
         wandb_job_name: Optional[str] = None
@@ -111,15 +113,23 @@ def create_jobs(
                 wandb_job_name = f"{name1}-{name2}-{job_number}"
                 job_name += f"-{name1[:2]}{name2[:2]}{job_number}"
 
+            quoted_name = shlex.quote(wandb_job_name)
             split_command.extend(
                 [
-                    f"WANDB_JOB_NAME={shlex.quote(wandb_job_name)}",
+                    f"WANDB_JOB_NAME={quoted_name}",
                     *map(shlex.quote, run_cli),
-                ]
-                + [("&" if run.parallel else " || true ;") if len(run.commands) > 1 else ""],
+                ],
             )
-        if run.parallel and len(run.commands) > 1:
-            split_command.append("wait")
+            if multiple_commands:
+                on_failure = f"|| {{ status=$?; printf 'Run %s failed (exit %s)\\n' {quoted_name} \"$status\" >&2; }};"
+                if run.parallel:
+                    split_command.extend(["&", f"run_pid_{cmd_i}=$!;"])
+                    wait_commands.append(f'wait "$run_pid_{cmd_i}" {on_failure}')
+                else:
+                    split_command.append(on_failure)
+        if multiple_commands:
+            split_command.extend(wait_commands)
+            split_command.append('exit "$status"')
         assert wandb_job_name is not None
         job = job_template.format(
             WANDB_RUN_GROUP=group,
